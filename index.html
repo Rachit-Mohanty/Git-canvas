@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitCanvas - Artistic GitHub Explorer</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary-yellow: #FFD500;
+            --accent-pink: #FF007A;
+            --accent-blue: #00F0FF;
+            --accent-purple: #B200FF;
+            --dark-ink: #1A1A1A;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--primary-yellow);
+            color: var(--dark-ink);
+            background-image: radial-gradient(var(--accent-pink) 1px, transparent 1px), radial-gradient(var(--accent-blue) 1px, transparent 1px);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+
+        .art-border {
+            border: 4px solid var(--dark-ink);
+            border-radius: 255px 15px 225px 15px/15px 225px 15px 255px;
+        }
+
+        .art-border-alt {
+            border: 4px solid var(--dark-ink);
+            border-radius: 15px 225px 15px 255px/255px 15px 225px 15px;
+        }
+
+        .art-shadow {
+            box-shadow: 8px 8px 0px 0px var(--dark-ink);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .art-shadow:hover, .art-shadow:focus-within {
+            box-shadow: 3px 3px 0px 0px var(--dark-ink);
+            transform: translate(5px, 5px);
+        }
+
+        .font-handwriting {
+            font-family: 'Caveat', cursive;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+
+        .animate-float {
+            animation: float 5s ease-in-out infinite;
+        }
+
+        @keyframes blob-spin {
+            0% { border-radius: 40% 60% 70% 30% / 40% 40% 60% 50%; transform: rotate(0deg); }
+            100% { border-radius: 60% 40% 30% 70% / 60% 60% 40% 50%; transform: rotate(360deg); }
+        }
+
+        .loading-blob {
+            width: 80px;
+            height: 80px;
+            background: var(--accent-pink);
+            animation: blob-spin 2s linear infinite;
+            border: 4px solid var(--dark-ink);
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 12px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--primary-yellow);
+            border-left: 3px solid var(--dark-ink);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent-purple);
+            border: 3px solid var(--dark-ink);
+            border-radius: 10px;
+        }
+
+        .splash {
+            position: absolute;
+            z-index: -1;
+            filter: blur(40px);
+            opacity: 0.6;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body class="min-h-screen relative p-4 md:p-8 flex flex-col items-center">
+
+    <div class="splash bg-pink-500 w-96 h-96 top-0 left-0 -translate-x-1/2 -translate-y-1/2"></div>
+    <div class="splash bg-blue-400 w-80 h-80 bottom-0 right-0 translate-x-1/3 translate-y-1/3"></div>
+    <header class="w-full max-w-4xl text-center mb-10 mt-6 relative z-10 animate-float">
+        <h1 class="text-6xl md:text-8xl font-black tracking-tight text-white art-border bg-[#1A1A1A] inline-block px-8 py-2 art-shadow -rotate-2">
+            <span class="text-[#FF007A]">Git</span><span class="text-[#00F0FF]">Canvas</span>
+        </h1>
+        <p class="font-handwriting text-3xl mt-4 font-bold transform rotate-2">Paint a picture of any developer!</p>
+    </header>
+    <main class="w-full max-w-4xl relative z-10">
+        <div class="bg-white art-border art-shadow p-3 flex flex-col md:flex-row gap-3 mb-10 transform rotate-1 relative z-20">
+            <div class="flex-grow flex items-center bg-gray-100 art-border-alt px-4 py-2">
+                <i class="fa-solid fa-paintbrush text-xl text-pink-500 mr-3"></i>
+                <input 
+                    type="text" 
+                    id="search-input" 
+                    placeholder="Enter GitHub username (e.g., octocat)" 
+                    class="w-full bg-transparent outline-none text-xl font-semibold text-gray-800 placeholder-gray-400"
+                    autocomplete="off"
+                >
+            </div>
+            <button 
+                id="search-btn"
+                class="bg-[#00F0FF] hover:bg-[#FF007A] text-white font-bold text-xl px-8 py-3 art-border transition-colors duration-300 transform md:-rotate-2"
+            >
+                Draw Profile!
+            </button>
+        </div>
+
+        <div id="loading" class="hidden flex-col items-center justify-center py-20">
+            <div class="loading-blob mb-6"></div>
+            <p class="font-handwriting text-4xl font-bold">Mixing colors...</p>
+        </div>
+        <div id="error-message" class="hidden bg-white art-border art-shadow p-8 text-center transform -rotate-1 mb-10 relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 w-32 h-32 bg-red-400 rounded-full mix-blend-multiply opacity-50"></div>
+            <i class="fa-solid fa-paint-roller text-6xl text-red-500 mb-4 animate-bounce"></i>
+            <h2 class="text-4xl font-black mb-2">Oops! Blank Canvas.</h2>
+            <p class="text-xl font-handwriting">We couldn't find a developer with that name. Try another stroke!</p>
+        </div>
+
+        <div id="results" class="hidden space-y-10 pb-20">
+            
+            <div class="bg-white art-border art-shadow p-6 md:p-10 relative">
+                <div class="absolute -top-4 -right-4 w-12 h-12 bg-yellow-400 art-border rounded-full flex items-center justify-center transform rotate-12">
+                    <i class="fa-solid fa-star text-black"></i>
+                </div>
+
+                <div class="flex flex-col md:flex-row gap-8 items-center md:items-start">
+                    <div class="relative shrink-0">
+                        <div class="absolute inset-0 bg-[#FF007A] art-border-alt translate-x-2 translate-y-2"></div>
+                        <img id="user-avatar" src="" alt="User Avatar" class="w-40 h-40 md:w-48 md:h-48 object-cover art-border relative z-10 bg-white">
+                    </div>
+
+                    <div class="flex-grow text-center md:text-left">
+                        <h2 id="user-name" class="text-4xl md:text-5xl font-black mb-1"></h2>
+                        <a id="user-handle" href="#" target="_blank" class="text-2xl font-handwriting text-blue-600 hover:text-pink-600 transition-colors inline-block mb-4 transform -rotate-1"></a>
+                        
+                        <p id="user-bio" class="text-lg mb-6 leading-relaxed max-w-2xl text-gray-700"></p>
+
+                        <div class="flex flex-wrap justify-center md:justify-start gap-4">
+                            <div class="bg-[#B200FF] text-white px-5 py-2 art-border-alt flex flex-col items-center transform rotate-2">
+                                <span class="font-handwriting text-lg">Followers</span>
+                                <span id="user-followers" class="text-2xl font-bold">0</span>
+                            </div>
+                            <div class="bg-[#00F0FF] text-black px-5 py-2 art-border flex flex-col items-center transform -rotate-1">
+                                <span class="font-handwriting text-lg">Following</span>
+                                <span id="user-following" class="text-2xl font-bold">0</span>
+                            </div>
+                            <div class="bg-[#FF007A] text-white px-5 py-2 art-border-alt flex flex-col items-center transform rotate-1">
+                                <span class="font-handwriting text-lg">Repos</span>
+                                <span id="user-repos-count" class="text-2xl font-bold">0</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 flex flex-wrap gap-4 text-sm font-semibold justify-center md:justify-start">
+                            <div id="user-location-container" class="hidden items-center gap-2 bg-gray-100 px-3 py-1 art-border rounded-full">
+                                <i class="fa-solid fa-location-dot text-red-500"></i>
+                                <span id="user-location"></span>
+                            </div>
+                            <div id="user-company-container" class="hidden items-center gap-2 bg-gray-100 px-3 py-1 art-border rounded-full">
+                                <i class="fa-solid fa-building text-blue-500"></i>
+                                <span id="user-company"></span>
+                            </div>
+                            <div id="user-joined-container" class="flex items-center gap-2 bg-gray-100 px-3 py-1 art-border rounded-full">
+                                <i class="fa-solid fa-calendar-days text-green-500"></i>
+                                <span>Joined: <span id="user-joined"></span></span>
+                            </div>
+                            <a id="user-twitter-container" href="#" target="_blank" class="hidden items-center gap-2 bg-gray-100 px-3 py-1 art-border rounded-full hover:bg-blue-100 transition-colors">
+                                <i class="fa-brands fa-twitter text-blue-400"></i>
+                                <span id="user-twitter"></span>
+                            </a>
+                            <a id="user-blog-container" href="#" target="_blank" class="hidden items-center gap-2 bg-gray-100 px-3 py-1 art-border rounded-full hover:bg-pink-100 transition-colors">
+                                <i class="fa-solid fa-link text-purple-500"></i>
+                                <span id="user-blog"></span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="language-palette-section" class="hidden">
+                <div class="flex items-center gap-4 mb-6">
+                    <h3 class="text-4xl font-black bg-white inline-block px-4 py-1 art-border transform rotate-1">Favorite Colors (Languages)</h3>
+                    <div class="flex-grow h-1 bg-black rounded"></div>
+                </div>
+                <div class="bg-white art-border art-shadow p-6 relative">
+                    <div id="language-bars" class="flex h-8 w-full rounded-full overflow-hidden art-border-alt mb-4">
+                    </div>
+                    <div id="language-legend" class="flex flex-wrap gap-4 justify-center mt-4">
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="flex items-center gap-4 mb-6">
+                    <h3 class="text-4xl font-black bg-white inline-block px-4 py-1 art-border transform -rotate-1">Latest Masterpieces</h3>
+                    <div class="flex-grow h-1 bg-black rounded"></div>
+                </div>
+                
+                <div id="repos-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                </div>
+                
+                <div class="text-center mt-10">
+                    <button id="load-more-btn" class="hidden bg-[#FFD500] hover:bg-[#B200FF] hover:text-white text-black font-bold text-xl px-8 py-3 art-border transition-colors duration-300 transform rotate-1">
+                        Load More Masterpieces...
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        const loadingDiv = document.getElementById('loading');
+        const errorDiv = document.getElementById('error-message');
+        const resultsDiv = document.getElementById('results');
+        const reposGrid = document.getElementById('repos-grid');
+        const loadMoreBtn = document.getElementById('load-more-btn');
+        const languagePaletteSection = document.getElementById('language-palette-section');
+        const languageBars = document.getElementById('language-bars');
+        const languageLegend = document.getElementById('language-legend');
+        let allRepos = [];
+        let displayedReposCount = 0;
+        const REPOS_PER_PAGE = 6;
+
+        searchBtn.addEventListener('click', () => {
+            const username = searchInput.value.trim();
+            if(username) fetchGitHubData(username);
+        });
+
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const username = searchInput.value.trim();
+                if(username) fetchGitHubData(username);
+            }
+        });
+
+        loadMoreBtn.addEventListener('click', () => {
+            renderNextRepos();
+        });
+
+        async function fetchGitHubData(username) {
+            resultsDiv.classList.add('hidden');
+            errorDiv.classList.add('hidden');
+            loadingDiv.classList.remove('hidden');
+            loadingDiv.classList.add('flex');
+
+            try {
+                const userResponse = await fetch(`https://api.github.com/users/${username}`);
+                
+                if (!userResponse.ok) {
+                    throw new Error('User not found');
+                }
+                
+                const userData = await userResponse.json();
+                const reposResponse = await fetch(`https://api.github.com/users/${username}/repos?sort=updated&per_page=100`);
+                allRepos = await reposResponse.json();
+                displayedReposCount = 0;
+
+                populateProfile(userData);
+            
+                calculateAndRenderLanguages(allRepos);
+                reposGrid.innerHTML = '';
+                renderNextRepos();
+                loadingDiv.classList.add('hidden');
+                loadingDiv.classList.remove('flex');
+                resultsDiv.classList.remove('hidden');
+
+            } catch (error) {
+                loadingDiv.classList.add('hidden');
+                loadingDiv.classList.remove('flex');
+                errorDiv.classList.remove('hidden');
+            }
+        }
+
+        function populateProfile(user) {
+            document.getElementById('user-avatar').src = user.avatar_url;
+            document.getElementById('user-name').textContent = user.name || user.login;
+            
+            const handleEl = document.getElementById('user-handle');
+            handleEl.textContent = `@${user.login}`;
+            handleEl.href = user.html_url;
+
+            document.getElementById('user-bio').textContent = user.bio || "This artist prefers their code to speak for itself. No bio available.";
+            
+            document.getElementById('user-followers').textContent = formatNumber(user.followers);
+            document.getElementById('user-following').textContent = formatNumber(user.following);
+            document.getElementById('user-repos-count').textContent = formatNumber(user.public_repos);
+            const locationContainer = document.getElementById('user-location-container');
+            if (user.location) {
+                document.getElementById('user-location').textContent = user.location;
+                locationContainer.classList.remove('hidden');
+                locationContainer.classList.add('flex');
+            } else {
+                locationContainer.classList.add('hidden');
+                locationContainer.classList.remove('flex');
+            }
+
+            const companyContainer = document.getElementById('user-company-container');
+            if (user.company) {
+                document.getElementById('user-company').textContent = user.company;
+                companyContainer.classList.remove('hidden');
+                companyContainer.classList.add('flex');
+            } else {
+                companyContainer.classList.add('hidden');
+                companyContainer.classList.remove('flex');
+            }
+
+            const joinDate = new Date(user.created_at);
+            document.getElementById('user-joined').textContent = joinDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+            const twitterContainer = document.getElementById('user-twitter-container');
+            if (user.twitter_username) {
+                document.getElementById('user-twitter').textContent = `@${user.twitter_username}`;
+                twitterContainer.href = `https://twitter.com/${user.twitter_username}`;
+                twitterContainer.classList.remove('hidden');
+                twitterContainer.classList.add('flex');
+            } else {
+                twitterContainer.classList.add('hidden');
+                twitterContainer.classList.remove('flex');
+            }
+
+            const blogContainer = document.getElementById('user-blog-container');
+            if (user.blog) {
+                let displayUrl = user.blog.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                if(displayUrl.length > 20) displayUrl = displayUrl.substring(0, 20) + '...';
+                document.getElementById('user-blog').textContent = displayUrl;
+
+                let linkUrl = user.blog.startsWith('http') ? user.blog : `https://${user.blog}`;
+                blogContainer.href = linkUrl;
+                blogContainer.classList.remove('hidden');
+                blogContainer.classList.add('flex');
+            } else {
+                blogContainer.classList.add('hidden');
+                blogContainer.classList.remove('flex');
+            }
+        }
+
+        function calculateAndRenderLanguages(repos) {
+            const langCounts = {};
+            let totalLangs = 0;
+
+            repos.forEach(repo => {
+                if (repo.language) {
+                    langCounts[repo.language] = (langCounts[repo.language] || 0) + 1;
+                    totalLangs++;
+                }
+            });
+
+            if (totalLangs === 0) {
+                languagePaletteSection.classList.add('hidden');
+                return;
+            }
+
+            languagePaletteSection.classList.remove('hidden');
+        
+            const sortedLangs = Object.entries(langCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5); 
+
+            const paletteColors = ['#FF007A', '#00F0FF', '#FFD500', '#B200FF', '#4ADE80'];
+            
+            let barsHtml = '';
+            let legendHtml = '';
+
+            sortedLangs.forEach(([lang, count], index) => {
+                const percentage = ((count / totalLangs) * 100).toFixed(1);
+                const color = paletteColors[index % paletteColors.length];
+                
+                barsHtml += `<div style="width: ${percentage}%; background-color: ${color};" class="h-full border-r-2 border-black last:border-r-0 hover:opacity-80 transition-opacity" title="${lang}: ${percentage}%"></div>`;
+                
+                legendHtml += `
+                    <div class="flex items-center gap-2 font-semibold">
+                        <span class="w-4 h-4 rounded-full border-2 border-black art-shadow inline-block" style="background-color: ${color};"></span>
+                        <span>${lang} <span class="text-gray-500 text-sm">(${percentage}%)</span></span>
+                    </div>
+                `;
+            });
+
+            languageBars.innerHTML = barsHtml;
+            languageLegend.innerHTML = legendHtml;
+        }
+
+        function renderNextRepos() {
+            if (allRepos.length === 0) {
+                reposGrid.innerHTML = `<p class="col-span-full text-center font-handwriting text-2xl bg-white p-6 art-border">No public masterpieces found yet.</p>`;
+                loadMoreBtn.classList.add('hidden');
+                return;
+            }
+
+            const nextRepos = allRepos.slice(displayedReposCount, displayedReposCount + REPOS_PER_PAGE);
+            
+            const colors = ['bg-[#FF007A]', 'bg-[#00F0FF]', 'bg-[#FFD500]', 'bg-[#B200FF]', 'bg-white', 'bg-green-400'];
+
+            nextRepos.forEach((repo, index) => {
+                const globalIndex = displayedReposCount + index;
+                const rotation = globalIndex % 2 === 0 ? 'rotate-1' : '-rotate-1';
+                const borderColor = colors[globalIndex % colors.length];
+                
+                let langDot = '';
+                if(repo.language) {
+                     langDot = `<span class="w-3 h-3 rounded-full bg-black inline-block mr-2 border-2 border-white"></span>${repo.language}`;
+                }
+
+                const repoCard = `
+                    <a href="${repo.html_url}" target="_blank" class="block bg-white art-border art-shadow p-6 relative group transform ${rotation} hover:z-10 transition-all opacity-0 translate-y-4" style="animation: fadeInUp 0.5s forwards ease-out ${index * 0.1}s">
+                        <div class="absolute top-0 left-0 w-full h-2 ${borderColor} border-b-4 border-black border-t-0 border-l-0 border-r-0 rounded-t-[10px]"></div>
+                        
+                        <h4 class="text-2xl font-bold mb-2 group-hover:text-[#FF007A] transition-colors truncate pr-8" title="${repo.name}">
+                            ${repo.name}
+                        </h4>
+                        
+                        <p class="text-gray-600 mb-4 line-clamp-2 min-h-[3rem]">
+                            ${repo.description || "An untitled expression of code."}
+                        </p>
+                        
+                        <div class="flex items-center justify-between text-sm font-semibold border-t-2 border-dashed border-gray-300 pt-3 mt-auto">
+                            <div class="flex items-center">
+                                ${langDot}
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="flex items-center gap-1 hover:text-[#FFD500] transition-colors" title="Stars">
+                                    <i class="fa-solid fa-star"></i> ${repo.stargazers_count}
+                                </span>
+                                <span class="flex items-center gap-1 hover:text-blue-400 transition-colors" title="Forks">
+                                    <i class="fa-solid fa-code-fork"></i> ${repo.forks_count}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Hover decorative brush stroke -->
+                        <div class="absolute -bottom-2 -right-2 text-3xl opacity-0 group-hover:opacity-100 transition-opacity transform group-hover:rotate-12 duration-300">
+                            🎨
+                        </div>
+                    </a>
+                `;
+                reposGrid.insertAdjacentHTML('beforeend', repoCard);
+            });
+
+            displayedReposCount += nextRepos.length;
+
+            if (displayedReposCount >= allRepos.length) {
+                loadMoreBtn.classList.add('hidden');
+            } else {
+                loadMoreBtn.classList.remove('hidden');
+            }
+        }
+
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            }
+            if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'k';
+            }
+            return num;
+        }
+        console.log("%c🎨 Welcome to GitCanvas! 🎨", "color: #FF007A; font-size: 20px; font-weight: bold; border: 2px solid black; padding: 10px; border-radius: 10px; background: #FFD500;");
+    </script>
+</body>
+</html>

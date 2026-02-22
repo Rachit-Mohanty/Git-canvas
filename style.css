@@ -1,0 +1,94 @@
+
+:root {
+    --primary-yellow: #FFD500;
+    --accent-pink: #FF007A;
+    --accent-blue: #00F0FF;
+    --accent-purple: #B200FF;
+    --dark-ink: #1A1A1A;
+}
+
+body {
+    font-family: 'Outfit', sans-serif;
+    background-color: var(--primary-yellow);
+    color: var(--dark-ink);
+    background-image: radial-gradient(var(--accent-pink) 1px, transparent 1px), radial-gradient(var(--accent-blue) 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-position: 0 0, 20px 20px;
+    background-attachment: fixed;
+    overflow-x: hidden;
+}
+
+.art-border {
+    border: 4px solid var(--dark-ink);
+    border-radius: 255px 15px 225px 15px/15px 225px 15px 255px;
+}
+
+.art-border-alt {
+    border: 4px solid var(--dark-ink);
+    border-radius: 15px 225px 15px 255px/255px 15px 225px 15px;
+}
+
+.art-shadow {
+    box-shadow: 8px 8px 0px 0px var(--dark-ink);
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.art-shadow:hover, .art-shadow:focus-within {
+    box-shadow: 3px 3px 0px 0px var(--dark-ink);
+    transform: translate(5px, 5px);
+}
+
+.font-handwriting {
+    font-family: 'Caveat', cursive;
+}
+
+@keyframes float {
+    0% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-10px) rotate(2deg); }
+    100% { transform: translateY(0px) rotate(0deg); }
+}
+
+.animate-float {
+    animation: float 5s ease-in-out infinite;
+}
+
+@keyframes blob-spin {
+    0% { border-radius: 40% 60% 70% 30% / 40% 40% 60% 50%; transform: rotate(0deg); }
+    100% { border-radius: 60% 40% 30% 70% / 60% 60% 40% 50%; transform: rotate(360deg); }
+}
+
+.loading-blob {
+    width: 80px;
+    height: 80px;
+    background: var(--accent-pink);
+    animation: blob-spin 2s linear infinite;
+    border: 4px solid var(--dark-ink);
+}
+
+@keyframes fadeInUp {
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+::-webkit-scrollbar {
+    width: 12px;
+}
+::-webkit-scrollbar-track {
+    background: var(--primary-yellow);
+    border-left: 3px solid var(--dark-ink);
+}
+::-webkit-scrollbar-thumb {
+    background: var(--accent-purple);
+    border: 3px solid var(--dark-ink);
+    border-radius: 10px;
+}
+
+.splash {
+    position: absolute;
+    z-index: -1;
+    filter: blur(40px);
+    opacity: 0.6;
+    border-radius: 50%;
+}
